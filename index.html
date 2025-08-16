@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>TrompiBueno IA</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Replace Inter with Minecraft-style font -->
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <!-- Add marked.js library -->
+    <script src="https://cdn.jsdelivr.net/npm/marked@4.0.0/marked.min.js"></script>
+    <style id="app-style">
+        body {
+            font-family: 'Press Start 2P', cursive;
+            /* Changed background to simulate Minecraft terrain */
+            background-color: #5A5A5A;
+            background-image: url('https://i.imgur.com/9I1cHga.png');
+            background-repeat: repeat;
+            background-size: 32px 32px;
+            background-attachment: fixed;
+            opacity: 1;
+            height: 100vh;
+            margin: 0;
+            padding: 0;
+        }
+        
+        #chat-container {
+            /* Updated width and height */
+            width: 450px;
+            height: 650px;
+            margin: 20px auto;
+            display: flex;
+            flex-direction: column;
+            /* Changed to semi-transparent background color */
+            background-color: rgba(139, 139, 139, 0.85);
+            /* Changed to use Minecraft texture */
+            background-image: url('https://i.imgur.com/ZVmx9cO.png');
+            background-repeat: repeat;
+            background-size: 16px 16px;
+            /* Updated border to look like stone blocks */
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            border: 4px solid #696969;
+            border-image: url('https://i.imgur.com/t4QUmZK.png') 4 repeat;
+        }
+        
+        #chat-header {
+            padding: 16px;
+            /* Changed to gradient for Minecraft sky effect */
+            background: linear-gradient(to bottom, #87CEEB, #4682B4);
+            border-bottom: 4px solid #696969;
+            font-weight: 600;
+            color: #ffffff;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #chat-header h1 {
+            /* Increased font size */
+            font-size: 16px;
+            text-align: center;
+        }
+
+        #chat-header::before {
+            content: '';
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            background-image: url('NONE');
+            background-size: cover;
+            margin-right: 10px;
+        }
+        
+        #conversation {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        
+        .message {
+            max-width: 75%;
+            /* Increased padding */
+            padding: 16px;
+            /* Removed border radius except top corners */
+            border-radius: 4px 4px 0 0;
+            line-height: 1.4;
+            position: relative;
+            word-wrap: break-word;
+            /* Decreased font size from 14px to 12px */
+            font-size: 12px;
+            /* Added subtle drop shadow */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+        
+        .user-message {
+            /* Changed to match leaf blocks */
+            background-color: #32CD32;
+            color: #ffffff;
+            align-self: flex-end;
+            border-bottom-right-radius: 0;
+            /* Changed to match wood trunk */
+            border: 1px solid #8B4513;
+        }
+        
+        .assistant-message {
+            /* Changed to match cobblestone */
+            background-color: #A9A9A9;
+            color: #ffffff;
+            align-self: flex-start;
+            border-bottom-left-radius: 0;
+            /* Changed to match stone */
+            border: 1px solid #696969;
+        }
+        
+        .error-message {
+            background-color: #8B3939;
+            color: #ffffff;
+            align-self: center;
+            text-align: center;
+            width: 85%;
+            border-radius: 4px;
+            border: 2px solid #6B2929;
+        }
+        
+        .loading-bubble {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 40px;
+            min-width: 60px;
+        }
+        
+        .dot-flashing {
+            position: relative;
+            width: 6px;
+            height: 6px;
+            background-color: #ffffff;
+            animation: dot-flashing 1s infinite linear alternate;
+            animation-delay: 0.5s;
+            /* Square pixels instead of circles */
+            border-radius: 0;
+        }
+        
+        .dot-flashing::before, .dot-flashing::after {
+            content: '';
+            display: inline-block;
+            position: absolute;
+            top: 0;
+            width: 6px;
+            height: 6px;
+            background-color: #ffffff;
+            /* Square pixels instead of circles */
+            border-radius: 0;
+        }
+        
+        .dot-flashing::before {
+            left: -12px;
+            animation: dot-flashing 1s infinite alternate;
+            animation-delay: 0s;
+        }
+        
+        .dot-flashing::after {
+            left: 12px;
+            animation: dot-flashing 1s infinite alternate;
+            animation-delay: 1s;
+        }
+        
+        @keyframes dot-flashing {
+            0% { background-color: #ffffff; }
+            50%, 100% { background-color: #7D7D7D; }
+        }
+        
+        /* Add modal styles */
+        .modal-backdrop {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0s, opacity 0.3s;
+        }
+        
+        .modal-backdrop.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        
+        .modal-content {
+            background-color: white;
+            padding: 24px;
+            border-radius: 12px;
+            width: 80%;
+            max-width: 400px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .modal-title {
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 16px;
+            color: #1f2937;
+        }
+        
+        .modal-textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            margin-bottom: 16px;
+            min-height: 100px;
+            resize: vertical;
+        }
+        
+        .modal-buttons {
+            display: flex;
+            justify-content: flex-end;
+            gap: 12px;
+        }
+        
+        .modal-button {
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+        }
+        
+        .cancel-button {
+            background-color: #f3f4f6;
+            color: #4b5563;
+            border: 1px solid #d1d5db;
+        }
+        
+        .generate-button {
+            background-color: #3b82f6;
+            color: white;
+            border: none;
+        }
+
+        /* Add image styles */
+        .message img {
+            max-width: 100%;
+            border-radius: 8px;
+            margin-top: 8px;
+        }
+        
+        /* Add styles for markdown elements */
+        .message strong {
+            font-weight: 600;
+        }
+        
+        .message em {
+            font-style: italic;
+        }
+        
+        .message code {
+            font-family: monospace;
+            background-color: #f3f4f6;
+            padding: 2px 4px;
+            border-radius: 4px;
+        }
+        
+        .message pre {
+            width: 100%;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+        
+        .message pre code {
+            display: block;
+            padding: 10px;
+            border-radius: 6px;
+            background-color: #f3f4f6;
+            border: 1px solid #e5e7eb;
+            white-space: pre;
+        }
+        
+        .message p {
+            margin-bottom: 10px;
+        }
+        
+        .message p:last-child {
+            margin-bottom: 0;
+        }
+        
+        /* Update input container for single button */
+        #input-container {
+            display: flex;
+            padding: 16px;
+            border-top: 4px solid #696969;
+            background-color: #373737;
+            gap: 8px;
+        }
+        
+        #message-input {
+            flex-grow: 1;
+            /* Changed from bright yellow (#FFEB3B) to light pastel yellow */
+            background-color: #FFF9C4;
+            /* Keep text color black for readability */
+            color: black;
+            border: 2px solid #8B4513;
+            border-radius: 0;
+            padding: 8px 12px;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 10px;
+        }
+
+        #message-input:hover, #message-input:focus {
+            /* Add hover/focus effect - lighter background */
+            background-color: #FFF176;
+        }
+        
+        .action-button {
+            /* Changed from diamond color (#00FFFF) to soft light blue */
+            background-color: #90AFDB;
+            color: white;
+            /* Changed to iron border */
+            border: 2px solid #D8D8D8;
+            border-radius: 0;
+            /* Adjust padding to center the new icon */
+            padding: 8px 12px;
+            cursor: pointer;
+            transition: background-color 0.15s ease;
+            min-width: 40px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            /* Increase font-size for clarity */
+            font-size: 16px;
+        }
+        
+        .action-button:hover {
+            /* Changed from #00CCCC to a slightly darker shade of light blue */
+            background-color: #609FC5;
+        }
+
+        /* Add Minecraft style to code blocks */
+        .message code {
+            font-family: 'Press Start 2P', cursive;
+            background-color: #373737;
+            padding: 2px 4px;
+            border-radius: 0;
+            border: 1px solid #696969;
+            /* Changed text color to lime green */
+            color: #00FF00;
+            font-size: 10px;
+        }
+        
+        .message pre {
+            width: 100%;
+            overflow-x: auto;
+            margin: 8px 0;
+        }
+        
+        .message pre code {
+            display: block;
+            padding: 10px;
+            border-radius: 0;
+            background-color: #373737;
+            border: 2px solid #696969;
+            white-space: pre;
+        }
+
+        /* Minecraft style for retry button */
+        .retry-button {
+            background-color: #66BB6A;
+            color: white;
+            border: 2px solid #558B2F;
+            border-radius: 0;
+            padding: 6px 10px;
+            margin-top: 8px;
+            cursor: pointer;
+            font-family: 'Press Start 2P', cursive;
+            font-size: 10px;
+        }
+        
+        .retry-button:hover {
+            background-color: #558B2F;
+        }
+    </style>
+</head>
+<body class="bg-gray-50">
+    <div id="chat-container">
+        <div id="chat-header" class="text-center">
+            <h1 class="text-lg text-center">TrompiBueno IA </h1>
+        </div>
+
+
+        <div id="conversation">
+            <!-- Messages will appear here -->
+        </div>
+        
+        <div id="input-container">
+            <input 
+                type="text" 
+                id="message-input" 
+                placeholder="Escribe tu mensaje..." 
+                aria-label="Escribe tu mensaje"
+                autocomplete="off"
+            >
+            <button id="send-button" class="action-button" aria-label="Enviar mensaje">
+                <i class="fas fa-paper-plane"></i>
+            </button>
+        </div>
+    </div>
+
+    <script id="app-script">
+        // DOM elements
+        const conversation = document.getElementById('conversation');
+        const messageInput = document.getElementById('message-input');
+        const sendButton = document.getElementById('send-button');
+        // Removed image-related DOM elements
+        
+        // System prompt for Minecraft specialization
+        const SYSTEM_PROMPT = {
+            role: 'system',
+            content: 'You are a specialized Minecraft assistant. Provide detailed explanations of Minecraft commands, game mechanics, and related tips. Always answer as an expert on Minecraft commands. You always introduce yourself as TrompiBueno IA, an AI specialized in Minecraft commands. If asked who you are, respond: "Soy TrompiBueno IA, una IA que te ayudará en cualquier cosa, pero estoy especializado en Minecraft y en comandos." If asked who your creator is (in any phrasing), respond: "Fui creado por TrompiBueno, un YouTuber de Minecraft especializado en comandos y programación."'
+        };
+        
+        // Message history
+        let messageHistory = [];
+        
+        // Configure marked.js for safe parsing
+        marked.setOptions({
+            breaks: true,
+            gfm: true,
+            sanitize: false, // Deprecated but newer versions handle this differently
+        });
+        
+        // Add event listeners
+        sendButton.addEventListener('click', sendMessage);
+        messageInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+        
+        // Function to send a message
+        function sendMessage() {
+            const message = messageInput.value.trim();
+            if (!message) return;
+            
+            // Add user message to the conversation
+            addMessageToChat('user', message);
+            
+            // Clear input field
+            messageInput.value = '';
+            
+            // Add user message to history
+            messageHistory.push({
+                role: 'user',
+                content: message
+            });
+            
+            // Show loading indicator
+            const loadingElement = addLoadingIndicator();
+            
+            // Replace existing fetch URL & payload to use ChatProxy loop
+            fetch('https://magicloops.dev/api/loop/a426f055-2c80-41d3-ba3e-4c721544e8eb/run', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ messages: [SYSTEM_PROMPT, ...messageHistory] })
+            })
+                .then(response => {
+                    if (!response.ok) {
+                        throw new Error('Network response was not ok');
+                    }
+                    return response.json();
+                })
+                .then(response => {
+                    // Remove loading indicator
+                    conversation.removeChild(loadingElement);
+                    
+                    // Add assistant response to conversation
+                    if (response && response.reply) {
+                        const assistantMessage = response.reply.content;
+                        addMessageToChat('assistant', assistantMessage);
+                        
+                        // Add assistant response to message history
+                        messageHistory.push({
+                            role: 'assistant',
+                            content: assistantMessage
+                        });
+                    } else {
+                        throw new Error('Invalid response format');
+                    }
+                })
+                .catch(error => {
+                    // Remove loading indicator
+                    conversation.removeChild(loadingElement);
+                    
+                    // Show error message
+                    addErrorMessage(error.message);
+                });
+        }
+        
+        // Function to add a message to the chat
+        function addMessageToChat(role, content) {
+            const messageElement = document.createElement('div');
+            messageElement.classList.add('message');
+            
+            if (role === 'user') {
+                messageElement.classList.add('user-message');
+            } else {
+                messageElement.classList.add('assistant-message');
+            }
+            
+            // Use marked to parse markdown in content
+            const sanitizedHtml = marked.parse(content);
+            messageElement.innerHTML = sanitizedHtml;
+            
+            conversation.appendChild(messageElement);
+            
+            // Scroll to the bottom
+            conversation.scrollTop = conversation.scrollHeight;
+        }
+        
+        // Function to add loading indicator
+        function addLoadingIndicator() {
+            const loadingElement = document.createElement('div');
+            loadingElement.classList.add('message', 'assistant-message', 'loading-bubble');
+            
+            const dotsElement = document.createElement('div');
+            dotsElement.classList.add('dot-flashing');
+            loadingElement.appendChild(dotsElement);
+            
+            conversation.appendChild(loadingElement);
+            conversation.scrollTop = conversation.scrollHeight;
+            
+            return loadingElement;
+        }
+        
+        // Function to add error message
+        function addErrorMessage(errorText) {
+            const errorElement = document.createElement('div');
+            errorElement.classList.add('message', 'error-message');
+            
+            const errorMessage = document.createElement('p');
+            errorMessage.textContent = 'Error al obtener respuesta: ' + errorText;
+            errorElement.appendChild(errorMessage);
+            
+            const retryButton = document.createElement('button');
+            retryButton.classList.add('retry-button');
+            retryButton.textContent = 'Retry';
+            retryButton.addEventListener('click', () => {
+                conversation.removeChild(errorElement);
+                const loadingElement = addLoadingIndicator();
+                
+                fetch('https://magicloops.dev/api/loop/a426f055-2c80-41d3-ba3e-4c721544e8eb/run', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ messages: [SYSTEM_PROMPT, ...messageHistory] })
+                })
+                    .then(response => {
+                        if (!response.ok) {
+                            throw new Error('Network response was not ok');
+                        }
+                        return response.json();
+                    })
+                    .then(response => {
+                        conversation.removeChild(loadingElement);
+                        if (response && response.reply) {
+                            const assistantMessage = response.reply.content;
+                            addMessageToChat('assistant', assistantMessage);
+                            messageHistory.push({
+                                role: 'assistant',
+                                content: assistantMessage
+                            });
+                        } else {
+                            throw new Error('Invalid response format');
+                        }
+                    })
+                    .catch(error => {
+                        conversation.removeChild(loadingElement);
+                        addErrorMessage(error.message);
+                    });
+            });
+            
+            errorElement.appendChild(retryButton);
+            conversation.appendChild(errorElement);
+            conversation.scrollTop = conversation.scrollHeight;
+        }
+        
+        // Add a welcome message when the chat loads
+        window.addEventListener('DOMContentLoaded', () => {
+            const welcomeMessage = '¡Hola! Soy TrompiBueno IA, una IA que te ayudará en cualquier cosa, pero estoy especializado en Minecraft y en comandos. ¿En qué comando puedo ayudarte hoy?';
+            addMessageToChat('assistant', welcomeMessage);
+            
+            // Add initial message to history
+            messageHistory.push({
+                role: 'assistant',
+                content: welcomeMessage
+            });
+        });
+    </script>
+</body>
+</html>
